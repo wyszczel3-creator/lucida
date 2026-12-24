@@ -46,7 +46,9 @@ small{color:var(--soft);font-size:13px}
 .big #bar{display:flex;align-items:center;gap:6px;height:var(--bh);padding:0 6px}
 #bar button{flex:none;padding:4px 9px;font-size:13px}#bar input{flex:1;min-width:0}
 .big .panel{display:none;position:fixed;z-index:5;left:0;right:0;bottom:calc(var(--bh) + env(safe-area-inset-bottom));max-height:60dvh;overflow:auto;padding:14px;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #0006}
-.big.open .panel{display:grid}.big .rule,.big .panel [aria-label=Lupa],.big .panel small{display:none}
+.big.open .panel{display:grid}.big .rule,.big .panel small{display:none}
+.big.locked .panel .setup:not(small){display:grid}
+.big.locked .panel::after{content:"Para usar los botones en gris, suelta antes el encaje.";font-size:13px;color:var(--soft)}
 </style></head><body>
 <div class="app">
 <header><h1>Lúcida</h1><p>Tu foto sobre el papel.<br>Tu mano hace el resto.</p></header>
