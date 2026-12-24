@@ -37,6 +37,16 @@ input::-moz-range-thumb{width:10px;height:44px;border-radius:6px;background:var(
 small{color:var(--soft);font-size:13px}
 @media(prefers-reduced-motion:reduce){*{transition-duration:0s!important}#lock.holding i{opacity:.15}}
 #lock[aria-pressed=true]{background:var(--bg);color:var(--red);border-color:var(--red)}
+/* Pantalla de dibujo: 90 % imagen, 10 % barra */
+#bar{display:none}
+.big{overflow:hidden}.big header{display:none}
+.big .app{display:block;padding:0;max-width:none}
+.big #stage,.big.locked #stage{height:calc(100dvh - var(--bh) - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0;border-radius:0}
+:root{--bh:max(10dvh,60px)}
+.big #bar{display:flex;align-items:center;gap:6px;height:var(--bh);padding:0 6px}
+#bar button{flex:none;padding:4px 9px;font-size:13px}#bar input{flex:1;min-width:0}
+.big .panel{display:none;position:fixed;z-index:5;left:0;right:0;bottom:calc(var(--bh) + env(safe-area-inset-bottom));max-height:60dvh;overflow:auto;padding:14px;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #0006}
+.big.open .panel{display:grid}.big .rule,.big .panel [aria-label=Lupa],.big .panel small{display:none}
 </style></head><body>
 <div class="app">
 <header><h1>Lúcida</h1><p>Tu foto sobre el papel.<br>Tu mano hace el resto.</p></header>
@@ -57,12 +67,12 @@ small{color:var(--soft);font-size:13px}
  <button class="setup" id="flip" disabled>Otra cámara</button><button id="lock" aria-pressed="false" disabled><i></i><span style="position:relative">Fijar y dibujar</span></button>
  <small class="setup">Apoya el móvil en algo estable, a unos 30 cm sobre la hoja. Si lo mueves, tendrás que volver a encajar la foto.</small>
  <input id="file" type="file" accept="image/*" hidden>
-</div></div>
+</div><div id="bar"><button id="more" aria-expanded="false">Ajustes</button><button id="zoom" aria-label="Lupa">1×</button></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),video=$('video');
 let vz=1,vx=0,vy=0,src=null,cache={},style='photo',x=0,y=0,z=1,r=0,mir=1,grid=false,locked=false,peek=false,blink=0,off=false,stream,facing='environment',wake,timer;
 function say(t){$('status').textContent=t;$('status').hidden=!t;clearTimeout(say.t);say.t=setTimeout(()=>$('status').hidden=true,4000)}
-function setSrc(c){src=c;cache={};x=y=r=0;z=1;mir=1;$('mirror').setAttribute('aria-pressed',false);$('empty').hidden=true;$('hold').disabled=$('blink').disabled=$('lock').disabled=false;$('pick2').textContent='Cambiar foto';draw()}
+function setSrc(c){src=c;cache={};x=y=r=0;z=1;mir=1;$('mirror').setAttribute('aria-pressed',false);$('empty').hidden=true;$('hold').disabled=$('blink').disabled=$('lock').disabled=false;$('pick2').textContent='Cambiar foto';big();draw()}
 function load(img){const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,img.width*k|0);c.height=Math.max(1,img.height*k|0);c.getContext('2d').drawImage(img,0,0,c.width,c.height);setSrc(c)}
 function processed(){
  if(style==='photo')return src;if(cache[style])return cache[style];
@@ -91,10 +101,17 @@ function draw(){
  if(grid){ctx.globalAlpha=.6;ctx.beginPath();for(let i=1;i<4;i++){ctx.moveTo(gx+gw*i/4,gy);ctx.lineTo(gx+gw*i/4,gy+gh);ctx.moveTo(gx,gy+gh*i/4);ctx.lineTo(gx+gw,gy+gh*i/4)}ctx.stroke();ctx.globalAlpha=1}
 }
 // Lupa: amplía cámara y foto juntas, así el encaje no cambia
-function view(nz){vz=Math.min(5,Math.max(1,nz));const mx=(vz-1)*cv.clientWidth/2,my=(vz-1)*cv.clientHeight/2;
+function view(nz){vz=Math.min(5,Math.max(1,nz));$('zoom').textContent=+vz.toFixed(1)+'×';const mx=(vz-1)*cv.clientWidth/2,my=(vz-1)*cv.clientHeight/2;
  vx=Math.max(-mx,Math.min(mx,vx));vy=Math.max(-my,Math.min(my,vy));$('world').style.transform=`translate(${vx}px,${vy}px) scale(${vz})`;
  document.querySelectorAll('[data-z]').forEach(b=>b.setAttribute('aria-pressed',Math.abs(vz-b.dataset.z)<.05));draw()}
 document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const k=+b.dataset.z/vz;vx*=k;vy*=k;view(+b.dataset.z)});
+function big(){if(document.body.classList.contains('big'))return;document.body.classList.add('big');
+ $('op').setAttribute('aria-label','Opacidad de la foto');$('hold').textContent='Ver trazo';$('lock').querySelector('span').textContent='Fijar';
+ $('bar').append($('op'),$('zoom'),$('hold'),$('lock'));scrollTo(0,0)}
+const open=v=>{document.body.classList.toggle('open',v);$('more').setAttribute('aria-expanded',v)};
+$('more').onclick=()=>open(!document.body.classList.contains('open'));
+$('stage').addEventListener('pointerdown',()=>open(false));
+$('zoom').onclick=()=>document.querySelector(`[data-z="${Math.floor(vz)%4+1}"]`).click();
 $('pick').onclick=$('pick2').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{load(i);URL.revokeObjectURL(u)};i.onerror=()=>{URL.revokeObjectURL(u);say('No se puede abrir ese archivo. Prueba con un JPG o un PNG.')};i.src=u;e.target.value=''};
 $('demo').onclick=()=>{const c=document.createElement('canvas');c.width=600;c.height=750;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,750);
@@ -125,7 +142,7 @@ cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
 cv.onwheel=e=>{if(!src||locked)return;e.preventDefault();z=Math.min(6,Math.max(.2,z*(e.deltaY<0?1.05:.95)));draw()};
 // Fijar es un toque; soltar exige mantener un segundo, para que un roce no descoloque nada
 const lock=$('lock');
-function setLock(v){locked=v;pts.clear();document.body.classList.toggle('locked',v);scrollTo(0,0);if(!v){vx=vy=0;view(1)}['turn','reset','mirror','paper','pick2','flip'].forEach(i=>$(i).disabled=v||(i==='flip'&&!stream));lock.querySelector('span').textContent=v?'Mantén para soltar':'Fijar y dibujar';lock.setAttribute('aria-pressed',v);say(v?'Encaje fijado. Ya puedes dibujar.':'Encaje libre.');if(v&&!stream)camera()}
+function setLock(v){locked=v;pts.clear();document.body.classList.toggle('locked',v);scrollTo(0,0);if(!v){vx=vy=0;view(1)}['turn','reset','mirror','paper','pick2','flip'].forEach(i=>$(i).disabled=v||(i==='flip'&&!stream));lock.querySelector('span').textContent=v?'Soltar':'Fijar';lock.setAttribute('aria-pressed',v);say(v?'Encaje fijado. Ya puedes dibujar.':'Encaje libre.');if(v&&!stream)camera()}
 let just=false;
 const down=()=>{if(!locked||timer)return;lock.classList.add('holding');timer=setTimeout(()=>{just=true;up();setLock(false)},1000)},up=()=>{clearTimeout(timer);timer=0;lock.classList.remove('holding')};
 lock.onpointerdown=()=>{just=false;down()};lock.onpointerup=lock.onpointerleave=lock.onpointercancel=up;
