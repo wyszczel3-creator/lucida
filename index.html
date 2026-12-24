@@ -49,6 +49,11 @@ small{color:var(--soft);font-size:13px}
 .big.open .panel{display:grid}.big .rule,.big .panel small{display:none}
 .big.locked .panel .setup:not(small){display:grid}
 .big.locked .panel::after{content:"Para usar los botones en gris, suelta antes el encaje.";font-size:13px;color:var(--soft)}
+#show{position:absolute;right:10px;bottom:10px;background:#000a;color:#fff;border:0;display:none}
+.full #bar{display:none!important}.full.big #stage{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}.full #show{display:block}
+#result{position:fixed;inset:0;z-index:20;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+#cmp{position:relative;max-width:100%}#cmp canvas{position:static;display:block;max-width:100%;max-height:68dvh;width:auto;height:auto}#cmp canvas+canvas{position:absolute;inset:0;width:100%;height:100%}
+#result button{color:#fff}#wipe{max-width:500px}
 </style></head><body>
 <div class="app">
 <header><h1>Lúcida</h1><p>Tu foto sobre el papel.<br>Tu mano hace el resto.</p></header>
@@ -56,7 +61,7 @@ small{color:var(--soft);font-size:13px}
  <div id="world"><video id="video" autoplay playsinline muted></video><canvas id="cv" role="img" aria-label="Imagen de referencia superpuesta"></canvas></div>
  <div id="empty"><b>Calca lo que quieras dibujar</b><span>Elige una foto y enciende la cámara sobre tu hoja. Muévela con un dedo; amplíala y gírala con dos.</span>
   <div class="row"><button class="main" id="pick">Elegir foto</button><button id="demo" style="color:#fff">Probar con un ejemplo</button></div></div>
- <div id="status" role="status" hidden></div>
+ <div id="status" role="status" hidden></div><button id="show">Mostrar barra</button>
 </div>
 <div class="panel">
  <div class="row setup"><button class="main" id="cam">Encender cámara</button><button id="pick2">Elegir foto</button></div>
@@ -68,8 +73,12 @@ small{color:var(--soft);font-size:13px}
  <div class="row setup"><select id="paper" aria-label="Guía de papel"><option value="0">Sin guía de hoja</option><option value="0.707">Hoja A vertical</option><option value="1.414">Hoja A horizontal</option></select><button id="reset">Recentrar</button></div>
  <button class="setup" id="flip" disabled>Otra cámara</button><button id="lock" aria-pressed="false" disabled><i></i><span style="position:relative">Fijar y dibujar</span></button>
  <small class="setup">Apoya el móvil en algo estable, a unos 30 cm sobre la hoja. Si lo mueves, tendrás que volver a encajar la foto.</small>
+ <div class="row three" role="group" aria-label="Etapas"><button data-s="e1" aria-pressed="false">1 Contornos</button><button data-s="line" aria-pressed="false">2 Detalles</button><button data-s="e3" aria-pressed="false">3 Sombras</button></div>
+ <div class="row"><button id="mark">Marcar cruces</button><button id="realign" disabled>Reencajar</button></div>
+ <div class="row"><button id="full">Ocultar barra</button><button id="shot">Foto de mi dibujo</button></div>
  <input id="file" type="file" accept="image/*" hidden>
 </div><div id="bar"><button id="more" aria-expanded="false">Ajustes</button><button id="zoom" aria-label="Lupa">1×</button></div></div>
+<div id="result" hidden><b>Desliza para comparar</b><div id="cmp"><canvas id="mine"></canvas><canvas id="orig"></canvas></div><input id="wipe" type="range" value="50" aria-label="Comparar"><div class="row"><button id="save">Guardar foto</button><button id="close">Seguir dibujando</button></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),video=$('video');
 let vz=1,vx=0,vy=0,src=null,cache={},style='photo',x=0,y=0,z=1,r=0,mir=1,grid=false,locked=false,peek=false,blink=0,off=false,stream,facing='environment',wake,timer;
@@ -78,14 +87,16 @@ function setSrc(c){src=c;cache={};x=y=r=0;z=1;mir=1;$('mirror').setAttribute('ar
 function load(img){const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,img.width*k|0);c.height=Math.max(1,img.height*k|0);c.getContext('2d').drawImage(img,0,0,c.width,c.height);setSrc(c)}
 function processed(){
  if(style==='photo')return src;if(cache[style])return cache[style];
- const w=src.width,h=src.height,c=document.createElement('canvas');c.width=w;c.height=h;const t=c.getContext('2d');t.drawImage(src,0,0);
+ const k=style==='e1'?3:1,w=Math.max(2,src.width/k|0),h=Math.max(2,src.height/k|0);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const t=c.getContext('2d');t.drawImage(src,0,0,w,h);
  const d=t.getImageData(0,0,w,h),a=d.data,l=new Float32Array(w*h);
  for(let i=0;i<l.length;i++)l[i]=.299*a[4*i]+.587*a[4*i+1]+.114*a[4*i+2];
  for(let i=0;i<l.length;i++){const j=4*i,alpha=a[j+3];
   if(style==='mono'){a[j]=a[j+1]=a[j+2]=l[i];continue}
+  if(style==='e3'){a[j]=a[j+1]=a[j+2]=30;a[j+3]=(3-Math.min(3,l[i]/64|0))*85*alpha/255;continue}
   const e=Math.abs(l[i]-(i%w<w-1?l[i+1]:l[i]))+Math.abs(l[i]-(l[i+w]??l[i]));
-  a[j]=a[j+1]=a[j+2]=style==='line'?15:55;
-  a[j+3]=(style==='line'?(e>30?255:0):Math.min(255,e*5))*alpha/255}
+  a[j]=a[j+1]=a[j+2]=style==='pencil'?55:15;
+  a[j+3]=(style!=='pencil'?(e>(k>1?38:30)?255:0):Math.min(255,e*5))*alpha/255}
  t.putImageData(d,0,0);return cache[style]=c}
 function draw(){
  const W=cv.clientWidth,H=cv.clientHeight,d=Math.min((devicePixelRatio||1)*vz,Math.sqrt(12e6/(W*H||1)));
@@ -165,5 +176,43 @@ $('stage').addEventListener('pointerdown',()=>{if(stream&&video.paused)video.pla
 document.onvisibilitychange=()=>{if(!document.hidden&&stream)awake()};
 new ResizeObserver(draw).observe($('stage'));
 big();
+// 4. Pantalla completa
+$('full').onclick=()=>{document.body.classList.add('full');open(false)};$('show').onclick=e=>{e.stopPropagation();document.body.classList.remove('full')};
+// 2. Reencaje: dos cruces dibujadas en el papel fijan posición, tamaño y giro
+let marks=null,mode='',taps=[];
+function ask(m){if(!src)return say('Elige antes una foto.');mode=m;taps=[];view(1);open(false);say(m==='mark'?'Toca la primera cruz de tu hoja.':'Toca la primera cruz donde se ve ahora.')}
+$('mark').onclick=()=>ask('mark');$('realign').onclick=()=>ask('re');
+cv.addEventListener('pointerdown',e=>{if(!mode)return;e.stopImmediatePropagation();taps.push([e.offsetX,e.offsetY]);
+ ctx.strokeStyle='#ff4b2e';ctx.lineWidth=2;ctx.strokeRect(e.offsetX-7,e.offsetY-7,14,14);
+ if(taps.length<2)return say('Ahora toca la segunda cruz.');
+ const W=cv.clientWidth,H=cv.clientHeight,[a,b]=taps;
+ if(Math.hypot(b[0]-a[0],b[1]-a[1])<60){mode='';draw();return say('Las cruces están muy juntas. Sepáralas y repite.')}
+ if(mode==='re'){const[p,q]=marks.p.map(m=>[m[0]*W,m[1]*H]),k=Math.hypot(b[0]-a[0],b[1]-a[1])/Math.hypot(q[0]-p[0],q[1]-p[1]),t=Math.atan2(b[1]-a[1],b[0]-a[0])-Math.atan2(q[1]-p[1],q[0]-p[0]);
+  const dx=W/2+x*W-p[0],dy=H/2+y*H-p[1];x=(a[0]+k*(dx*Math.cos(t)-dy*Math.sin(t))-W/2)/W;y=(a[1]+k*(dx*Math.sin(t)+dy*Math.cos(t))-H/2)/H;z*=k;r+=t}
+ marks={p:taps.map(m=>[m[0]/W,m[1]/H])};say(mode==='re'?'Foto reencajada.':'Cruces guardadas.');mode='';$('realign').disabled=false;draw();keep()},true);
+// 1. La sesión se guarda en el propio iPhone
+const db=new Promise((ok,ko)=>{const q=indexedDB.open('lucida',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>ok(q.result);q.onerror=ko});
+const put=(k,v)=>db.then(d=>d.transaction('s','readwrite').objectStore('s').put(v,k)).catch(()=>say('No se ha podido guardar la sesión.'));
+const get=k=>db.then(d=>new Promise(ok=>{const q=d.transaction('s').objectStore('s').get(k);q.onsuccess=()=>ok(q.result)}));
+let ready=false,saved=null,last='';
+function keep(){if(!ready||!src)return;if(src!==saved){const s=saved=src;s.toBlob(b=>put('img',b))}
+ const j=JSON.stringify({x,y,z,r,mir,grid,style,marks,op:$('op').value,paper:$('paper').value});if(j!==last)put('set',last=j)}
+setInterval(keep,1500);addEventListener('pagehide',keep);
+(async()=>{try{const b=await get('img'),j=await get('set');if(b&&!src){const i=await createImageBitmap(b);load(i);
+ if(j){const s=JSON.parse(j);({x,y,z,r,mir,grid,marks}=s);$('op').value=s.op;$('op').oninput();$('paper').value=s.paper;document.querySelector(`[data-s="${s.style}"]`).click();
+ $('grid').setAttribute('aria-pressed',grid);$('mirror').setAttribute('aria-pressed',mir<0);$('realign').disabled=!marks;draw()}say('Sesión recuperada.')}}catch{}ready=true})();
+// 5. Foto del dibujo, comparada con el original en el mismo encaje
+$('shot').onclick=()=>{if(!stream||!video.videoWidth)return say('Enciende antes la cámara.');
+ const W=cv.clientWidth,H=cv.clientHeight,m=$('mine'),o=$('orig');m.width=o.width=W*2;m.height=o.height=H*2;
+ const k=Math.max(m.width/video.videoWidth,m.height/video.videoHeight),vw=video.videoWidth*k,vh=video.videoHeight*k;
+ m.getContext('2d').drawImage(video,(m.width-vw)/2,(m.height-vh)/2,vw,vh);
+ const g=o.getContext('2d'),ratio=+$('paper').value,gw=ratio?Math.min(W*.9,H*.9*ratio):W,gh=ratio?gw/ratio:H,s=Math.min(gw/src.width,gh/src.height)*z;
+ g.scale(2,2);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.translate(W/2+x*W,H/2+y*H);g.rotate(r);g.scale(mir,1);g.drawImage(src,-src.width*s/2,-src.height*s/2,src.width*s,src.height*s);
+ open(false);$('wipe').value=50;$('wipe').oninput();$('result').hidden=false};
+$('wipe').oninput=()=>$('orig').style.clipPath=`inset(0 ${100-$('wipe').value}% 0 0)`;
+$('close').onclick=()=>$('result').hidden=true;
+$('save').onclick=()=>$('mine').toBlob(async b=>{const f=new File([b],'mi-dibujo.jpg',{type:'image/jpeg'});
+ if(navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()},'image/jpeg',.92);
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>say('Lista para usar sin conexión.')).catch(()=>{})}
 </script></body></html>
