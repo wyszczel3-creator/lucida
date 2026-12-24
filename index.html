@@ -72,7 +72,7 @@ small{color:var(--soft);font-size:13px}
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),video=$('video');
 let vz=1,vx=0,vy=0,src=null,cache={},style='photo',x=0,y=0,z=1,r=0,mir=1,grid=false,locked=false,peek=false,blink=0,off=false,stream,facing='environment',wake,timer;
 function say(t){$('status').textContent=t;$('status').hidden=!t;clearTimeout(say.t);say.t=setTimeout(()=>$('status').hidden=true,4000)}
-function setSrc(c){src=c;cache={};x=y=r=0;z=1;mir=1;$('mirror').setAttribute('aria-pressed',false);$('empty').hidden=true;$('hold').disabled=$('blink').disabled=$('lock').disabled=false;$('pick2').textContent='Cambiar foto';big();draw()}
+function setSrc(c){src=c;cache={};x=y=r=0;z=1;mir=1;$('mirror').setAttribute('aria-pressed',false);$('empty').hidden=true;$('hold').disabled=$('blink').disabled=$('lock').disabled=false;$('pick2').textContent='Cambiar foto';if(!stream)camera();draw()}
 function load(img){const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,img.width*k|0);c.height=Math.max(1,img.height*k|0);c.getContext('2d').drawImage(img,0,0,c.width,c.height);setSrc(c)}
 function processed(){
  if(style==='photo')return src;if(cache[style])return cache[style];
@@ -162,5 +162,6 @@ $('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';camera
 $('stage').addEventListener('pointerdown',()=>{if(stream&&video.paused)video.play().catch(()=>{})});
 document.onvisibilitychange=()=>{if(!document.hidden&&stream)awake()};
 new ResizeObserver(draw).observe($('stage'));
+big();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>say('Lista para usar sin conexión.')).catch(()=>{})}
 </script></body></html>
