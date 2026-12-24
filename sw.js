@@ -1,5 +1,5 @@
-const C='lucida-v1';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html'])))});
+const C='lucida-v2';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','icon.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Primero la red (para recibir mejoras); sin conexión, la copia guardada
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
